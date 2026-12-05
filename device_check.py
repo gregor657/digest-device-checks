@@ -45,6 +45,8 @@ PROFILES = [
      "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"},
     {"id": "iphone_14", "name": "iPhone 14", "w": 390, "h": 844, "scale": 3, "mobile": True, "touch": True, "expect": "mobile",
      "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"},
+    {"id": "iphone_16_pm", "name": "iPhone 16/17 Pro Max", "w": 440, "h": 956, "scale": 3, "mobile": True, "touch": True, "expect": "mobile",
+     "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1"},
     {"id": "galaxy_s", "name": "Galaxy (360×800)", "w": 360, "h": 800, "scale": 3, "mobile": True, "touch": True, "expect": "mobile",
      "ua": "Mozilla/5.0 (Linux; Android 11; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"},
     {"id": "pixel_7", "name": "Pixel 7", "w": 412, "h": 915, "scale": 2.625, "mobile": True, "touch": True, "expect": "mobile",
@@ -195,7 +197,7 @@ def run_playwright(base_url, issue_info, shots_dir, browsers_req, slow_net, erro
                 for vkey, vurl, v_orders in variants:
                     for prof in PROFILES:
                         # В chromium все 7 профилей; в webkit/firefox — 5 ключевых (включая все 4 контрольных размера + iPad)
-                        if bname != "chromium" and prof["id"] not in ("iphone_se", "iphone_14", "ipad_portrait", "laptop_1024", "desktop_1440"):
+                        if bname != "chromium" and prof["id"] not in ("iphone_se", "iphone_14", "iphone_16_pm", "ipad_portrait", "laptop_1024", "desktop_1440"):
                             continue
                         ctx_kw = {
                             "viewport": {"width": prof["w"], "height": prof["h"]},
@@ -278,7 +280,7 @@ def run_playwright(base_url, issue_info, shots_dir, browsers_req, slow_net, erro
                             if mt0["overlaps"] or mt0["mapTxt"] or mt0["sumTxt"] or mt0["outRight"] > 2:
                                 ok = False; notes.append(f"шапка смартфона (вход): {mt0}")
                             # Переходим в раздел «ИИ» (4-я вкладка) и проверяем, что кнопки не разъехались без z2
-                            if v_orders and prof["id"] == "iphone_14" and ok:
+                            if v_orders and prof["id"] in ("iphone_14", "iphone_16_pm") and ok:
                                 ai_tab = page.locator('#mTabs button[role="tab"]').nth(3)
                                 if ai_tab.count():
                                     ai_tab.click()
