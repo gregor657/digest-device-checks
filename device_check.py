@@ -273,6 +273,37 @@ def run_playwright(base_url, issue_info, shots_dir, browsers_req, slow_net, erro
                             if c_errs or p_errs or gz_after:
                                 ok = False; notes.append(f"ошибки после интерактива: console={c_errs} page={p_errs} gz={gz_after}")
 
+                        # Проверка шапки при прокрутке с плавающими кнопками Telegram (⋮ ✕):
+                        # шапка должна оставаться строго на y=0, контент не должен вылезать над ней,
+                        # а правая часть шапки должна освобождать место под кнопки Telegram.
+                        if v_orders and prof["expect"] == "desktop" and prof["id"] in ("laptop_1024", "desktop_1440") and ok:
+                            page.evaluate("""() => {
+                              const de = document.documentElement;
+                              de.classList.add('tg', 'tg-overlay-top', 'dark');
+                              de.setAttribute('data-theme', 'dark');
+                              de.style.setProperty('--tg-safe-area-inset-top', '0px');
+                              de.style.setProperty('--tg-content-safe-area-inset-top', '56px');
+                              window.scrollTo({ top: 320, behavior: 'instant' });
+                            }""")
+                            page.wait_for_timeout(120)
+                            hdr_check = page.evaluate("""() => {
+                              const h = document.querySelector('.top-masthead');
+                              const b = document.querySelector('.brand-row');
+                              const hr = h ? h.getBoundingClientRect() : null;
+                              const br = b ? b.getBoundingClientRect() : null;
+                              return {
+                                scrollY: Math.round(window.scrollY),
+                                top: hr ? Math.round(hr.top) : -1,
+                                height: hr ? Math.round(hr.height) : -1,
+                                brandRightGap: br ? Math.round(window.innerWidth - br.right) : -1
+                              };
+                            }""")
+                            if bname == "chromium":
+                                page.screenshot(path=os.path.join(shots_dir, f"{bname}_tg_scroll_{prof['id']}.png"))
+                            if hdr_check["top"] != 0 or hdr_check["brandRightGap"] < 100:
+                                ok = False
+                                notes.append(f"шапка при скролле в TG: top={hdr_check['top']} (нужен 0), rightGap={hdr_check['brandRightGap']}px")
+
                         # Поворот экрана iPad без перезагрузки
                         if v_orders and prof["id"] == "ipad_portrait" and ok:
                             page.set_viewport_size({"width": 390, "height": 844})
