@@ -255,6 +255,40 @@ def run_playwright(base_url, issue_info, shots_dir, browsers_req, slow_net, erro
                         if v_orders or prof["id"] in ("iphone_14", "desktop_1440"):
                             page.screenshot(path=os.path.join(shots_dir, shot_name))
 
+                        # Проверка верхней панели смартфона: отсутствие наезда элементов и подписей «Карта»/«Сводка»
+                        if prof["expect"] == "mobile" and ok:
+                            check_mtop_js = """() => {
+                              const ids = ['thBtn', 'mDate', 'mMapBtn', 'mSumBtn', 'mFavBtn'];
+                              const rects = ids.map(id => {
+                                const el = document.getElementById(id);
+                                return el ? { id, r: el.getBoundingClientRect(), txt: (el.innerText || '').trim() } : null;
+                              }).filter(Boolean);
+                              const overlaps = [];
+                              for (let i = 0; i < rects.length - 1; i++) {
+                                if (rects[i].r.right > rects[i + 1].r.left + 1) {
+                                  overlaps.push(rects[i].id + '>' + rects[i + 1].id);
+                                }
+                              }
+                              const mapTxt = (document.getElementById('mMapBtn')?.innerText || '').trim();
+                              const sumTxt = (document.getElementById('mSumBtn')?.innerText || '').trim();
+                              const outRight = rects.length ? Math.round(rects[rects.length - 1].r.right - window.innerWidth) : 0;
+                              return { overlaps, mapTxt, sumTxt, outRight };
+                            }"""
+                            mt0 = page.evaluate(check_mtop_js)
+                            if mt0["overlaps"] or mt0["mapTxt"] or mt0["sumTxt"] or mt0["outRight"] > 2:
+                                ok = False; notes.append(f"шапка смартфона (вход): {mt0}")
+                            # Переходим в раздел «ИИ» (4-я вкладка) и проверяем, что кнопки не разъехались без z2
+                            if v_orders and prof["id"] == "iphone_14" and ok:
+                                ai_tab = page.locator('#mTabs button[role="tab"]').nth(3)
+                                if ai_tab.count():
+                                    ai_tab.click()
+                                    page.wait_for_timeout(250)
+                                    mt1 = page.evaluate(check_mtop_js)
+                                    if bname == "chromium":
+                                        page.screenshot(path=os.path.join(shots_dir, f"{bname}_{vkey}_{prof['id']}_ai.png"))
+                                    if mt1["overlaps"] or mt1["mapTxt"] or mt1["sumTxt"] or mt1["outRight"] > 2:
+                                        ok = False; notes.append(f"шапка смартфона (раздел ИИ): {mt1}")
+
                         # Интерактивная проверка: смена темы, переход к карточкам, карта (на iPhone 14)
                         if v_orders and prof["id"] == "iphone_14" and ok:
                             theme_before = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
