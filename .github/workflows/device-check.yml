@@ -1,0 +1,77 @@
+name: Cross-OS Device Check (Gorizont)
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "URL предпросмотра или боевого выпуска (https://...)"
+        required: true
+        type: string
+      card:
+        description: "ID карточки для проверки диплинков (необязательно, например EVT-2026-0531)"
+        required: false
+        default: ""
+        type: string
+      slow:
+        description: "Эмулировать медленную сеть"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos-webkit
+            os: macos-latest
+            browser: webkit
+          - name: ubuntu-chromium
+            os: ubuntu-latest
+            browser: chromium
+          - name: ubuntu-firefox
+            os: ubuntu-latest
+            browser: firefox
+
+    steps:
+      - name: Checkout check scripts
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Playwright and browser (${{ matrix.browser }})
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright
+          python -m playwright install --with-deps ${{ matrix.browser }} || python -m playwright install ${{ matrix.browser }}
+
+      - name: Run device check (${{ matrix.name }})
+        env:
+          TARGET_URL: ${{ inputs.url }}
+          TARGET_CARD: ${{ inputs.card }}
+          USE_SLOW: ${{ inputs.slow }}
+        run: |
+          ARGS="--url \"$TARGET_URL\" --browsers ${{ matrix.browser }} --shots-dir shots_${{ matrix.name }}"
+          if [ -n "$TARGET_CARD" ]; then
+            ARGS="$ARGS --card \"$TARGET_CARD\""
+          fi
+          if [ "$USE_SLOW" = "false" ]; then
+            ARGS="$ARGS --no-slow"
+          fi
+          eval python device_check.py $ARGS
+
+      - name: Upload screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.name }}
+          path: shots_${{ matrix.name }}/
+          if-no-files-found: warn
+          retention-days: 14
